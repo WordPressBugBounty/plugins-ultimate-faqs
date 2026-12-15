@@ -2312,7 +2312,7 @@ msgid "Add FAQs in the block"
 msgstr ""
 
 #: includes/InstallationWalkthrough.class.php:492
-msgid "Select the Display FAQs block. Search by title to reuse an existing FAQ, or create a new question and answer without leaving the page."
+msgid "If this is a new page, give it a title and save it as a draft. Then select the Display FAQs block to reuse an existing FAQ or create one without leaving the editor."
 msgstr ""
 
 #: includes/InstallationWalkthrough.class.php:492
@@ -2428,6 +2428,16 @@ msgstr ""
 #: includes/patterns/search.php:7
 msgctxt "Block pattern description"
 msgid "Adds the FAQ search form."
+msgstr ""
+
+#: includes/patterns/searchable-faq-index.php:9
+msgctxt "Block pattern description"
+msgid "A ready-to-use FAQ page with an introduction, search, and answers shown before visitors type. Use Search FAQs for just the search block."
+msgstr ""
+
+#: includes/patterns/topic-help-page.php:9
+msgctxt "Block pattern description"
+msgid "A ready-to-use help page with an introduction, FAQs grouped by category, and a next-step message. Use FAQs for just the FAQ list."
 msgstr ""
 
 #: includes/patterns/submit.php:6

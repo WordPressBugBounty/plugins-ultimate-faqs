@@ -486,7 +486,7 @@ class ewdufaqInstallationWalkthrough {
 				</li>
 				<li>
 					<h2><?php echo esc_html__( 'Add FAQs in the block', 'ultimate-faqs' ); ?></h2>
-					<p><?php echo esc_html__( 'Select the Display FAQs block. Search by title to reuse an existing FAQ, or create a new question and answer without leaving the page.', 'ultimate-faqs' ); ?></p>
+					<p><?php echo esc_html__( 'If this is a new page, give it a title and save it as a draft. Then select the Display FAQs block to reuse an existing FAQ or create one without leaving the editor.', 'ultimate-faqs' ); ?></p>
 				</li>
 				<li>
 					<h2><?php echo esc_html__( 'Manage FAQs centrally', 'ultimate-faqs' ); ?></h2>

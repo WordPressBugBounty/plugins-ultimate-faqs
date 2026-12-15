@@ -2,8 +2,8 @@
 Contributors: rustaurius
 Tags: faq, faqs, woocommerce faq, accordion, faq block
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 2.7.1
+Tested up to: 7.2
+Stable tag: 2.8.0
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -224,7 +224,7 @@ or
 
 = Getting Started =
 
-After you activate the plugin, a walk-through will run automatically that will help you create your first FAQs and set a few key options. 
+On first activation, the getting-started screen can open the page editor with a Display FAQs block already inserted. Give the new page a title and save it as a draft. In the block, open "Create a new FAQ" to create a question or search for an existing FAQ, then save the page again to keep your selections.
 
 For more info on installing and activating the plugin, and on the walk-through, please see here: [https://doc.etoilewebdesign.com/plugins/ultimate-faq/user/getting-started/install](https://doc.etoilewebdesign.com/plugins/ultimate-faq/user/getting-started/install)
 
@@ -239,19 +239,17 @@ For more info on installing and activating the plugin, and on the walk-through, 
 
 == Changelog ==
 
-= 2.7.1 (2026-11-25) =
-- Update for premium helper compatibility. 
-
-= 2.7.0 (2026-11-24) =
-- **If you are using the premium version, please make sure to also update the EWD Premium Helper plugin to version 0.3.1 at the same time.**
-- Several updates have been made to separate and streamline the functionality of the premium version via the EWD Premium Helper plugin.
-- The FAQ order table has been revamped to allow for setting an order number and to allow ordering of categories.
-- WooCommerce FAQ selection: Added paged search and category browsing for large libraries.
-- TranslatePress compatibility: Prevent language prefixes from incorrectly changing the licensed site identity.
+= 2.8.0 (2026-12-14) =
+- **If you are using the premium version, please make sure to also update the EWD Premium Helper plugin to version 0.4.0 at the same time.**
+- Added multilingual premium FAQ search, including support for searching translated questions and answers and displaying search suggestions in the selected language.
+- Added a preview in the WooCommerce product edit screen showing which FAQs are associated with a product and how they were matched.
+- Added two new block patterns for creating a searchable FAQ index and a topic-based FAQ help page.
+- Fixed an issue with category selection and FAQ creation directly in the Display FAQs block when editing a draft page.
+- Fixed an issue with premium license validation on multilingual sites using WPML.
 
 [See changelog for all versions](https://www.etoilewebdesign.com/changelogs/ultimate-faqs.txt).
 
 == Upgrade Notice ==
 
-= 2.7.0 =
-Several updates have been made to separate and streamline the functionality of the premium version via the EWD Premium Helper plugin. If you are using the premium version, please make sure to also update the EWD Premium Helper plugin to version 0.3.1 at the same time.
+= 2.8.0 =
+This is a significant update. We advise testing on a staging or development site before updating on your live/production site. If you are using the premium version, please make sure to also update the EWD Premium Helper plugin to version 0.4.0 at the same time.

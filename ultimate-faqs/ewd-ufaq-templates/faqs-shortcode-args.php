@@ -4,4 +4,4 @@
 <input type='hidden' name='orderby' value='<?php echo esc_attr( $this->orderby ); ?>' id='ewd-ufaq-orderby' />
 <input type='hidden' name='order' value='<?php echo esc_attr( $this->order ); ?>' id='ewd-ufaq-order' />
 <input type='hidden' name='post_count' value='<?php echo esc_attr( $this->post_count ); ?>' id='ewd-ufaq-post-count' />
-<input type='hidden' name='current_url' value='<?php echo esc_attr( $_SERVER['REQUEST_URI'] ); ?>' id='ewd-ufaq-current-url' />
+<input type='hidden' name='current_url' value='<?php echo ewd_ufaq_escape_shortcode_delimiters( esc_attr( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute already escaped. ?>' id='ewd-ufaq-current-url' />

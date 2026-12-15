@@ -105,6 +105,7 @@ registerBlockType( 'ultimate-faqs/ewd-ufaq-display-faq-block', {
 			default: -1
 		},
 		group_by_category: { type: 'string' },
+		empty_message: { type: 'string' },
 		faq_accordion: { type: 'string' },
 		category_accordion: { type: 'string' },
 		include_category_array: { type: 'object', default: {} },
@@ -219,6 +220,7 @@ registerBlockType( 'ultimate-faqs/ewd-ufaq-search-block', {
 		include_category: { type: 'string' },
 		exclude_category: { type: 'string' },
 		show_on_load: { type: 'string' },
+		empty_message: { type: 'string' },
 		search_id: { type: 'string' },
 	},
 
@@ -261,7 +263,7 @@ registerBlockType( 'ultimate-faqs/ewd-ufaq-search-block', {
 				el( SelectControl, {
 					label: Localize( 'Show all FAQs on Page Load?', 'ultimate-faqs' ),
 					value: props.attributes.show_on_load,
-					options: [ {value: '', label: 'No'}, {value: 'Yes', label: 'Yes'} ],
+					options: [ { value: '', label: Localize( 'No', 'ultimate-faqs' ) }, { value: props.attributes.show_on_load === 'Yes' ? 'Yes' : 'yes', label: Localize( 'Yes', 'ultimate-faqs' ) } ],
 					onChange: ( value ) => { props.setAttributes( { show_on_load: value } ); },
 				} )
 			),

@@ -6,6 +6,7 @@
 	var el = wp.element.createElement;
 	var useEffect = wp.element.useEffect;
 	var useRef = wp.element.useRef;
+	var useSelect = wp.data.useSelect;
 	var useState = wp.element.useState;
 	var Button = wp.components.Button;
 	var Notice = wp.components.Notice;
@@ -40,11 +41,11 @@
 		if ( ! pendingWrites ) { wp.data.dispatch( 'core/editor' ).unlockPostSaving( saveLock ); }
 	}
 
-	function ajax( action, values, signal ) {
+	function ajax( action, pagePostId, values, signal ) {
 		var body = new window.FormData();
 		body.append( 'action', action );
 		body.append( 'nonce', config.nonce );
-		body.append( 'page_post_id', config.pagePostId );
+		body.append( 'page_post_id', pagePostId );
 		Object.keys( values || {} ).forEach( function( key ) {
 			var value = values[ key ];
 			if ( Array.isArray( value ) ) {
@@ -117,7 +118,7 @@
 						results: terms.map( function( category ) { return { id: category.id, name: category.name, label: category.name, slug: category.slug }; } ),
 						has_more: page < Number( response.headers.get( 'X-WP-TotalPages' ) )
 					}; } );
-				} ) : ajax( 'ewd_ufaq_editor_search_categories', { term: term, result_page: page }, controller.signal );
+				} ) : ajax( 'ewd_ufaq_editor_search_categories', props.pagePostId, { term: term, result_page: page }, controller.signal );
 				request.then( function( result ) {
 					if ( current === sequence.current ) { setData( result ); setLoading( false ); }
 				} ).catch( function( requestError ) {
@@ -125,7 +126,7 @@
 				} );
 			}, 300 );
 			return function() { window.clearTimeout( timer ); controller.abort(); };
-		}, [ term, page, retry, props.purpose ] );
+		}, [ term, page, retry, props.purpose, props.pagePostId ] );
 		return el( 'div', { className: 'ewd-ufaq-category-selector' },
 			el( ComboboxControl, {
 				className: 'ewd-ufaq-category-combobox',
@@ -150,6 +151,12 @@
 	}
 
 	function ManagedEditor( props ) {
+		var pagePostId = useSelect( function( select ) {
+			var editor = config.isPostEditor && select( 'core/editor' );
+			var post = editor && editor.getCurrentPost();
+			// The saved record, not pending edits or the page-load data, changes after the first save.
+			return post && post.id > 0 && post.status && [ 'auto-draft', 'trash', 'inherit' ].indexOf( post.status ) === -1 ? post.id : 0;
+		}, [] );
 		var attributes = props.attributes;
 		var selectedIds = uniqueIds( attributes.post__in_string );
 		var latestIds = useRef( selectedIds );
@@ -242,6 +249,7 @@
 			var manualSave = false;
 			function observeSave() {
 				var editor = wp.data.select( 'core/editor' );
+				if ( ! editor ) { return; }
 				var saving = editor.isSavingPost();
 				setIsSaving( saving );
 				if ( saving && ! editor.isAutosavingPost() ) { manualSave = true; }
@@ -257,16 +265,16 @@
 
 		useEffect( function() {
 			var sequence = ++searchSequence.current;
-			if ( searchTerm.trim().length < 2 ) { setResults( [] ); setHasMore( false ); setSearching( false ); return undefined; }
+			if ( ! pagePostId || searchTerm.trim().length < 2 ) { setResults( [] ); setHasMore( false ); setSearching( false ); return undefined; }
 			var controller = new window.AbortController();
 			setSearching( true ); setResults( [] );
 			var timer = window.setTimeout( function() {
-				ajax( 'ewd_ufaq_editor_search_faqs', { term: searchTerm.trim(), exclude_ids: selectedIds, result_page: searchPage }, controller.signal )
+				ajax( 'ewd_ufaq_editor_search_faqs', pagePostId, { term: searchTerm.trim(), exclude_ids: selectedIds, result_page: searchPage }, controller.signal )
 					.then( function( data ) { if ( sequence === searchSequence.current ) { setResults( data.results || [] ); setHasMore( Boolean( data.has_more ) ); setSearching( false ); } } )
 					.catch( function( requestError ) { if ( sequence === searchSequence.current && requestError.name !== 'AbortError' ) { setError( requestError.message ); setSearching( false ); } } );
 			}, 300 );
 			return function() { window.clearTimeout( timer ); controller.abort(); };
-		}, [ searchTerm, searchPage, attributes.post__in_string ] );
+		}, [ pagePostId, searchTerm, searchPage, attributes.post__in_string ] );
 
 		function addExisting( result ) {
 			if ( busy || isSaving || ! result.is_selectable ) { return; }
@@ -281,9 +289,9 @@
 		}
 
 		function createFaq() {
-			if ( busy || wp.data.select( 'core/editor' ).isSavingPost() || ! createQuestion.trim() ) { return; }
+			if ( ! pagePostId || busy || wp.data.select( 'core/editor' ).isSavingPost() || ! createQuestion.trim() ) { return; }
 			setBusy( true ); setError( '' ); beginWrite();
-			ajax( 'ewd_ufaq_editor_create_faq', {
+			ajax( 'ewd_ufaq_editor_create_faq', pagePostId, {
 				question: createQuestion,
 				answer: createAnswer,
 				category_ids: categories.map( function( category ) { return category.id; } )
@@ -301,9 +309,9 @@
 		}
 
 		function retryCategories( id ) {
-			if ( busy || isSaving || ! partials[ id ] ) { return; }
+			if ( ! pagePostId || busy || isSaving || ! partials[ id ] ) { return; }
 			setBusy( true ); setError( '' ); beginWrite();
-			ajax( 'ewd_ufaq_editor_retry_categories', { faq_id: id, discard_token: partials[ id ].token, category_ids: partials[ id ].ids } ).then( function( data ) {
+			ajax( 'ewd_ufaq_editor_retry_categories', pagePostId, { faq_id: id, discard_token: partials[ id ].token, category_ids: partials[ id ].ids } ).then( function( data ) {
 				if ( data.partial_failure ) { setError( data.category_error ); return; }
 				setPartials( function( current ) { var next = Object.assign( {}, current ); delete next[ id ]; return next; } );
 				// Server preview must refetch even though the ID list is unchanged.
@@ -313,7 +321,7 @@
 		}
 
 		function trashFaq() {
-			if ( busy || isSaving || ! trashId || trashRequests.current[ trashId ] ) { return; }
+			if ( ! pagePostId || busy || isSaving || ! trashId || trashRequests.current[ trashId ] ) { return; }
 			var id = trashId;
 			recordGenerations.current[ id ] = ( recordGenerations.current[ id ] || 0 ) + 1;
 			trashRequests.current[ id ] = true;
@@ -322,7 +330,7 @@
 			setNotice( __( 'Moving FAQ to Trash… You can continue editing while this completes.', 'ultimate-faqs' ) );
 			// Explicit Trash retains all block attributes. Unlike creation/discard,
 			// it need not lock page saving or hold the confirmation modal open.
-			ajax( 'ewd_ufaq_editor_trash_faq', { faq_id: id, discard_token: createdFaqs.current[ id ] || '' } ).then( function( data ) {
+			ajax( 'ewd_ufaq_editor_trash_faq', pagePostId, { faq_id: id, discard_token: createdFaqs.current[ id ] || '' } ).then( function( data ) {
 				delete createdFaqs.current[ id ];
 				setRecords( function( current ) { var next = Object.assign( {}, current ); next[ id ] = { id: id, status: data.status }; return next; } );
 				window.dispatchEvent( new window.Event( 'ewd-ufaq-preview-refresh' ) );
@@ -345,14 +353,14 @@
 						|| usedInOtherBlock( block.innerBlocks || [] );
 				} );
 			}
-			if ( ! token || usedInOtherBlock( wp.data.select( 'core/block-editor' ).getBlocks() ) ) {
+			if ( ! token || ! pagePostId || usedInOtherBlock( wp.data.select( 'core/block-editor' ).getBlocks() ) ) {
 				if ( token ) { setNotice( retainedNotice ); }
 				delete createdFaqs.current[ id ];
 				setIds( nextIds );
 				return;
 			}
 			setBusy( true ); setError( '' ); beginWrite();
-			ajax( 'ewd_ufaq_editor_discard_created_faq', { faq_id: id, discard_token: token } )
+			ajax( 'ewd_ufaq_editor_discard_created_faq', pagePostId, { faq_id: id, discard_token: token } )
 				.then( function( data ) {
 					delete createdFaqs.current[ id ];
 					setIds( latestIds.current.filter( function( value ) { return value !== id; } ) );
@@ -380,7 +388,7 @@
 				el( 'div', { className: 'ewd-ufaq-managed-actions' },
 					typeof window.ewdUfaqManagedOrderControls === 'function' ? window.ewdUfaqManagedOrderControls( { id: id, index: index, ids: selectedIds, setIds: setIds, disabled: busy || isSaving || trashing[id] } ) : null,
 					el( Button, { isSmall: true, disabled: busy || isSaving || trashing[ id ], onClick: function() { removeFaq( id ); } }, __( 'Remove', 'ultimate-faqs' ) ),
-					record && record.can_delete ? el( Button, { isSmall: true, isDestructive: true, disabled: busy || isSaving || trashing[ id ], onClick: function() { setTrashId( id ); } }, trashing[ id ] ? __( 'Moving FAQ to Trash…', 'ultimate-faqs' ) : __( 'Move FAQ to Trash', 'ultimate-faqs' ) ) : null
+					pagePostId && record && record.can_delete ? el( Button, { isSmall: true, isDestructive: true, disabled: busy || isSaving || trashing[ id ], onClick: function() { setTrashId( id ); } }, trashing[ id ] ? __( 'Moving FAQ to Trash…', 'ultimate-faqs' ) : __( 'Move FAQ to Trash', 'ultimate-faqs' ) ) : null
 				)
 			);
 		} );
@@ -399,9 +407,9 @@
 				el( 'h3', {}, __( 'FAQs managed by this block', 'ultimate-faqs' ) ),
 				error ? el( Notice, { status: 'error', isDismissible: true, onRemove: function() { setError( '' ); } }, error ) : null,
 				notice ? el( Notice, { status: 'info', isDismissible: true, onRemove: function() { setNotice( '' ); } }, notice ) : null,
-				! config.pagePostId ? el( Notice, { status: 'warning', isDismissible: false }, __( 'Save this page once before creating FAQs in the block.', 'ultimate-faqs' ) ) : null,
+				! pagePostId ? el( Notice, { status: 'warning', isDismissible: false }, __( 'Save this page once before creating FAQs in the block.', 'ultimate-faqs' ) ) : null,
 				selected,
-				( config.hasExistingFaqs || selectedIds.length ) ? el( 'div', { className: 'ewd-ufaq-managed-search' },
+				pagePostId && ( config.hasExistingFaqs || selectedIds.length ) ? el( 'div', { className: 'ewd-ufaq-managed-search' },
 					el( TextControl, { label: __( 'Find an existing FAQ by title', 'ultimate-faqs' ), value: searchTerm, onChange: function( value ) { setSearchTerm( value ); setSearchPage( 1 ); } } ),
 					el( 'div', { role: 'status', 'aria-live': 'polite' }, searching ? __( 'Searching FAQs…', 'ultimate-faqs' ) : __( 'FAQs on this page:', 'ultimate-faqs' ) + ' ' + results.length ),
 					results.map( function( result ) {
@@ -419,12 +427,12 @@
 					el( 'h4', {}, __( 'Create a new FAQ', 'ultimate-faqs' ) ),
 					el( TextControl, { label: __( 'Question', 'ultimate-faqs' ), value: createQuestion, onChange: setCreateQuestion } ),
 					el( TextareaControl, { label: __( 'Answer', 'ultimate-faqs' ), value: createAnswer, onChange: setCreateAnswer } ),
-					config.canAssignCategories ? el( CategorySelector, { disabled: busy || isSaving, onSelect: function( category ) {
+					pagePostId && config.canAssignCategories ? el( CategorySelector, { pagePostId: pagePostId, disabled: busy || isSaving, onSelect: function( category ) {
 						if ( categories.length < 50 && ! categories.some( function( selectedCategory ) { return selectedCategory.id === category.id; } ) ) { setCategories( categories.concat( [ category ] ) ); }
 					} } ) : null,
 					categories.map( function( category ) { return el( Button, { key: category.id, isSmall: true, disabled: busy || isSaving, onClick: function() { setCategories( categories.filter( function( selectedCategory ) { return selectedCategory.id !== category.id; } ) ); } }, __( 'Remove category:', 'ultimate-faqs' ) + ' ' + category.label ); } ),
 					el( 'div', { className: 'ewd-ufaq-managed-create-submit' },
-						el( Button, { isPrimary: true, disabled: busy || isSaving || ! config.pagePostId || ! createQuestion.trim(), onClick: createFaq }, busy ? __( 'Working…', 'ultimate-faqs' ) : __( 'Create FAQ', 'ultimate-faqs' ) ) )
+						el( Button, { isPrimary: true, disabled: busy || isSaving || ! pagePostId || ! createQuestion.trim(), onClick: createFaq }, busy ? __( 'Working…', 'ultimate-faqs' ) : __( 'Create FAQ', 'ultimate-faqs' ) ) )
 				)
 			) : null,
 			trashId ? el( Modal, { title: __( 'Move FAQ to Trash', 'ultimate-faqs' ), onRequestClose: function() { if ( ! busy ) { setTrashId( null ); } }, shouldCloseOnClickOutside: ! busy },

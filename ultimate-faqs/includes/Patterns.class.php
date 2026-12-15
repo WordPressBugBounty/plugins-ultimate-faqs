@@ -30,6 +30,8 @@ class ewdufaqPatterns {
 			'featured-faqs',
 			'search',
 			'submit',
+			'searchable-faq-index',
+			'topic-help-page',
 		);
 	
 		foreach ( $block_patterns as $block_pattern ) {

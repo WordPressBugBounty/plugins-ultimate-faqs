@@ -1,4 +1,4 @@
-<div <?php echo ewd_format_classes( $this->classes ); ?> id='ewd-ufaq-faq-list'>
+<div <?php echo ewd_format_classes( $this->classes ); ?> id="<?php echo esc_attr( $this->scoped_discovery ? wp_unique_id( 'ewd-ufaq-faq-list-' ) : 'ewd-ufaq-faq-list' ); ?>">
 
 	<?php $this->print_shortcode_args(); ?>
 

@@ -40,9 +40,9 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 			ob_start();
 			?>
 		<div class="ewd-ufaq-basic-search" data-ewd-ufaq-search-submitted="<?php echo $submitted ? 'true' : 'false'; ?>">
-			<form method="get" action="<?php echo esc_url( $action ); ?>" role="search" aria-controls="<?php echo esc_attr( $results_id ); ?>">
+			<form method="get" action="<?php echo ewd_ufaq_escape_shortcode_delimiters( esc_url( $action ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL already escaped. ?>" role="search" aria-controls="<?php echo esc_attr( $results_id ); ?>">
 				<label class="ewd-ufaq-field-label" for="<?php echo esc_attr( $input_id ); ?>"><?php echo esc_html__( 'Enter your question', 'ultimate-faqs' ); ?></label>
-				<input id="<?php echo esc_attr( $input_id ); ?>" name="ufaq_search_term" type="search" maxlength="200" value="<?php echo esc_attr( null === $term ? '' : $term ); ?>" />
+				<input id="<?php echo esc_attr( $input_id ); ?>" name="ufaq_search_term" type="search" maxlength="200" value="<?php echo ewd_ufaq_escape_shortcode_delimiters( esc_attr( $term ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute already escaped. ?>" />
 				<input name="ufaq_search_id" type="hidden" value="<?php echo esc_attr( $identity ); ?>" />
 				<?php self::print_preserved_query_fields(); ?>
 				<button type="submit"><?php echo esc_html__( 'Search', 'ultimate-faqs' ); ?></button>
@@ -51,9 +51,12 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 				<?php
 				if ( $submitted && empty( $posts ) ) {
 					/* translators: %s: FAQ search term. */
-					printf( '<p class="ewd-ufaq-no-results">%s</p>', esc_html( sprintf( __( 'No FAQs contained the term “%s”.', 'ultimate-faqs' ), $term ) ) );
+					$message = esc_html( sprintf( __( 'No FAQs contained the term “%s”.', 'ultimate-faqs' ), $term ) );
+					printf( '<p class="ewd-ufaq-no-results">%s</p>', ewd_ufaq_escape_shortcode_delimiters( $message ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Message already escaped.
 				} elseif ( ! empty( $posts ) ) {
 					echo self::render_posts( $posts, $args, $term ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				} elseif ( ! empty( $args['show_on_load'] ) && isset( $args['empty_message'] ) && is_string( $args['empty_message'] ) && '' !== trim( $args['empty_message'] ) ) {
+					echo '<p class="ewd-ufaq-empty-message">' . esc_html( $args['empty_message'] ) . '</p>';
 				}
 				?>
 			</div>
@@ -62,11 +65,11 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 					<?php
 					if ( $page > 1 ) :
 						?>
-						<a href="<?php echo esc_url( self::page_url( $action, $identity, $term, $page_key, $page - 1 ) ); ?>"><?php echo esc_html__( 'Previous', 'ultimate-faqs' ); ?></a><?php endif; ?>
+						<a href="<?php echo ewd_ufaq_escape_shortcode_delimiters( esc_url( self::page_url( $action, $identity, $term, $page_key, $page - 1 ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL already escaped. ?>"><?php echo esc_html__( 'Previous', 'ultimate-faqs' ); ?></a><?php endif; ?>
 					<?php
 					if ( $has_next ) :
 						?>
-						<a href="<?php echo esc_url( self::page_url( $action, $identity, $term, $page_key, $page + 1 ) ); ?>"><?php echo esc_html__( 'Next', 'ultimate-faqs' ); ?></a><?php endif; ?>
+						<a href="<?php echo ewd_ufaq_escape_shortcode_delimiters( esc_url( self::page_url( $action, $identity, $term, $page_key, $page + 1 ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL already escaped. ?>"><?php echo esc_html__( 'Next', 'ultimate-faqs' ); ?></a><?php endif; ?>
 				</nav>
 			<?php endif; ?>
 		</div>
@@ -107,12 +110,13 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 
 			$query_args['post_type']        = EWD_UFAQ_FAQ_POST_TYPE;
 			$query_args['post_status']      = 'publish';
+			$query_args['has_password']      = false;
 			$query_args['s']                = $term;
 			$query_args['posts_per_page']   = $limit;
 			$query_args['offset']           = $offset;
 			$query_args['suppress_filters'] = false;
 			$query_args['no_found_rows']    = true;
-			unset( $query_args['paged'], $query_args['faq_page'], $query_args['faqs_per_page'], $query_args['post_count'], $query_args['search_string'] );
+			unset( $query_args['paged'], $query_args['faq_page'], $query_args['faqs_per_page'], $query_args['post_count'], $query_args['search_string'], $query_args['post_password'] );
 
 			if ( 0 === $limit ) {
 				return array(
@@ -182,10 +186,15 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 
 		private static function get_submitted_term( $identity ) {
 
-			$request_id = isset( $_GET['ufaq_search_id'] ) ? sanitize_key( wp_unslash( $_GET['ufaq_search_id'] ) ) : '';
+			if ( ! is_string( $_GET['ufaq_search_id'] ?? null ) || ! is_string( $_GET['ufaq_search_term'] ?? null ) ) {
+				return null;
+			}
 
-			if ( ! hash_equals( $identity, $request_id ) || ! isset( $_GET['ufaq_search_term'] ) ) {
-				return null; }
+			// This public ID routes the submission to the intended form; it does not authenticate the term.
+			$request_id = sanitize_key( wp_unslash( $_GET['ufaq_search_id'] ) );
+			if ( ! hash_equals( $identity, $request_id ) ) {
+				return null;
+			}
 
 			$term = trim( sanitize_text_field( wp_unslash( $_GET['ufaq_search_term'] ) ) );
 
@@ -203,7 +212,7 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 
 			foreach ( self::get_preserved_query_args() as $key => $value ) {
 
-				printf( '<input type="hidden" name="%s" value="%s" />', esc_attr( $key ), esc_attr( $value ) );
+				printf( '<input type="hidden" name="%s" value="%s" />', esc_attr( $key ), ewd_ufaq_escape_shortcode_delimiters( esc_attr( $value ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute already escaped.
 			}
 		}
 
@@ -237,17 +246,16 @@ if ( ! class_exists( 'ewdufaqBasicSearch' ) ) {
 
 		private static function page_url( $action, $identity, $term, $page_key, $page ) {
 
-			return add_query_arg(
-				array_merge(
-					self::get_preserved_query_args(),
-					array(
-						'ufaq_search_term' => $term,
-						'ufaq_search_id'   => $identity,
-						$page_key          => max( 1, absint( $page ) ),
-					)
-				),
-				$action
+			$query_args = array_merge(
+				self::get_preserved_query_args(),
+				array(
+					'ufaq_search_term' => $term,
+					'ufaq_search_id'   => $identity,
+					$page_key          => max( 1, absint( $page ) ),
+				)
 			);
+
+			return add_query_arg( array_map( 'rawurlencode', $query_args ), $action );
 		}
 	}
 }

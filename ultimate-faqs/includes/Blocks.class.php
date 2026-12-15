@@ -9,12 +9,44 @@ if ( ! class_exists( 'ewdufaqBlocks' ) ) {
  */
 class ewdufaqBlocks {
 
+	private static $preview_language = '';
+
 	public function __construct() {
 
 		add_action( 'init', array( $this, 'add_faq_blocks' ) );
 			add_action( 'enqueue_block_assets', array( $this, 'enqueue_editor_content_assets' ) );
 		
 		add_filter( 'block_categories_all', array( $this, 'add_block_category' ) );
+		add_filter( 'rest_dispatch_request', array( $this, 'render_language_preview' ), 90, 4 );
+	}
+
+	/** The language selected for the current, authorized FAQ block preview only. */
+	public static function preview_language() {
+		return self::$preview_language;
+	}
+
+	/** Use the saved post's language when core renders one of our FAQ-listing blocks. */
+	public function render_language_preview( $result, $request, $route, $handler ) {
+		if ( null !== $result || 'edit' !== $request['context'] || empty( $request['post_id'] )
+			|| ! function_exists( 'pll_get_post_language' ) || ! function_exists( 'pll_is_translated_post_type' )
+			|| ! preg_match( '#^/wp/v2/block-renderer/ultimate-faqs/ewd-ufaq-(display-faq|search|recent-faqs|popular-faqs)-block$#', $request->get_route() )
+			|| ! pll_is_translated_post_type( EWD_UFAQ_FAQ_POST_TYPE ) ) {
+			return $result;
+		}
+
+		// WordPress has already validated the post ID and the user's edit permission.
+		$language = pll_get_post_language( (int) $request['post_id'], 'slug' );
+		if ( ! is_string( $language ) || '' === $language ) {
+			return $result;
+		}
+
+		$previous = self::$preview_language;
+		self::$preview_language = $language;
+		try {
+			return call_user_func( $handler['callback'], $request );
+		} finally {
+			self::$preview_language = $previous;
+		}
 	}
 
 	/**
@@ -34,6 +66,9 @@ class ewdufaqBlocks {
 					'default' => -1
 				),
 				'group_by_category' => array(
+					'type' => 'string',
+				),
+				'empty_message' => array(
 					'type' => 'string',
 				),
 				'faq_accordion' => array(
@@ -89,6 +124,9 @@ class ewdufaqBlocks {
 				'show_on_load' => array(
 					'type' => 'string',
 				),
+				'empty_message' => array(
+					'type' => 'string',
+				),
 				'include_category_array' => array(
 					'type' => 'object',
 				),
@@ -140,9 +178,7 @@ class ewdufaqBlocks {
 
 	public function localize_data() {
 
-		global $post, $ewd_ufaq_controller;
-		$post_id = $post instanceof WP_Post ? $post->ID : ( isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0 );
-		$editor_post = $post_id ? get_post( $post_id ) : null;
+		global $ewd_ufaq_controller;
 		$screen = get_current_screen();
 
 		if ( ! $screen->is_block_editor and $screen->id != 'widgets' ) { return; }
@@ -174,7 +210,7 @@ class ewdufaqBlocks {
 					'hasExistingFaqs'    => ! empty( $existing_faq_ids ),
 					'ajaxUrl'            => admin_url( 'admin-ajax.php' ),
 					'nonce'              => wp_create_nonce( 'ewd-ufaq-editor' ),
-					'pagePostId'         => $editor_post instanceof WP_Post ? $editor_post->ID : 0,
+					'isPostEditor'       => 'post' === $screen->base,
 					'faqRestBase'        => rest_url( 'wp/v2/' . EWD_UFAQ_FAQ_POST_TYPE ),
 					'adminEditUrl'       => admin_url( 'post.php?action=edit&post=' ),
 					'canOrderFaqs'       => $can_order_faqs,

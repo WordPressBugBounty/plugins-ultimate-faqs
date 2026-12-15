@@ -23,6 +23,8 @@ class ewdufaqViewFAQs extends ewdufaqView {
 	public $order;
 	public $display_all_answers;
 	public $group_by_category;
+	public $empty_message = '';
+	public $scoped_discovery = false;
 	public $faq_accordion;
 	public $category_accordion;
 	public $faq_page;
@@ -79,6 +81,16 @@ class ewdufaqViewFAQs extends ewdufaqView {
 	 */
 	public function set_faqs( $faqs ) {
 		global $ewd_ufaq_controller;
+
+		// Callers may supply records directly. Exclude protected FAQs before building
+		// any views or schema, even when the records did not come from a public query.
+		$faqs = array_filter(
+			$faqs,
+			static function ( $faq ) {
+				return is_object( $faq ) && 'ewdufaqFAQ' === get_class( $faq )
+					&& '' === ( $faq->post->post_password ?? '' );
+			}
+		);
 		
 		$this->display_all_answers = sizeOf( $faqs ) == 1 ? true : $this->display_all_answers;
 		
@@ -90,8 +102,6 @@ class ewdufaqViewFAQs extends ewdufaqView {
 
 		foreach ( $faqs as $faq ) {
 			
-			if ( get_class( $faq ) != 'ewdufaqFAQ' ) { continue; }
-
 			$args = array(
 				'faq'			=> $faq,
 				'is_search'		=> ! empty( $this->is_search ) ? true : false,
@@ -144,7 +154,9 @@ class ewdufaqViewFAQs extends ewdufaqView {
 	 * @since 2.0.0
 	 */
 	public function print_shortcode_args() {
-		
+		if ( $this->scoped_discovery ) {
+			return;
+		}
 		$template = $this->find_template( 'faqs-shortcode-args' );
 		
 		if ( $template ) {
@@ -187,6 +199,11 @@ class ewdufaqViewFAQs extends ewdufaqView {
 	 */
 	public function print_faqs() {
 
+		if ( ( ! $this->is_search || ( $this->show_on_load && empty( $this->search_string ) ) ) && is_string( $this->empty_message ) && '' !== trim( $this->empty_message )
+			&& ( empty( $this->faqs ) || ( $this->group_by_category && empty( $this->category_faqs ) ) ) ) {
+			echo '<p class="ewd-ufaq-empty-message">' . esc_html( $this->empty_message ) . '</p>';
+			return;
+		}
 		if ( $this->group_by_category ) { $this->print_faqs_by_category(); }
 		else { $this->print_faqs_individually(); }
 	}

@@ -81,6 +81,7 @@ class ewdufaqQuery {
 		$defaults = array(
 			'post_type'			=> EWD_UFAQ_FAQ_POST_TYPE,
 			'post_status' => 'publish',
+			'has_password'		=> false,
 			'posts_per_page'	=> -1,
 			'order'				=> 'DESC',
 			'paged'				=> 1,
@@ -234,6 +235,13 @@ class ewdufaqQuery {
 		if ( empty( $explicit_post_ids ) && ! empty( $orderby ) ) { $args['orderby'] = $orderby; }
 
 		$args = apply_filters( 'ewd_ufaq_query_args', $args, $this->context, $this );
+
+		// An editor preview follows the edited post, not the administrator's locale.
+		$language = class_exists( 'ewdufaqBlocks', false ) ? ewdufaqBlocks::preview_language() : '';
+		if ( '' !== $language ) {
+			$args['lang'] = $language;
+		}
+
 		if ( isset( $args['orderby'] ) && in_array( $args['orderby'], array( 'set_order', 'rating' ), true ) ) { $args['orderby'] = array( 'title' => $args['order'] ); }
 		$this->args = $args;
 		$this->prepared = true;

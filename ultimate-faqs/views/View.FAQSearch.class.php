@@ -34,7 +34,7 @@ class ewdufaqViewFAQSearch extends ewdufaqViewFAQs {
 	 */
 	public function maybe_print_shortcode_args() {
 
-		if ( $this->show_on_load ) { return; }
+		if ( $this->show_on_load || $this->scoped_discovery ) { return; }
 
 		$template = $this->find_template( 'faqs-shortcode-args' );
 		if ( $template ) {

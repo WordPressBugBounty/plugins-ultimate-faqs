@@ -1,6 +1,24 @@
 <?php
 
 /**
+ * Make square brackets inert in already escaped HTML that may pass through do_shortcode().
+ *
+ * Hex entities preserve the rendered text without using WordPress's decimal
+ * placeholders for brackets inside HTML tags.
+ */
+function ewd_ufaq_escape_shortcode_delimiters( $escaped_html ) {
+	return strtr(
+		$escaped_html,
+		array(
+			'['     => '&#x5B;',
+			']'     => '&#x5D;',
+			'&#91;' => '&#x5B;',
+			'&#93;' => '&#x5D;',
+		)
+	);
+}
+
+/**
  * Create a shortcode to display multiple FAQs
  * @since 2.0.0
  */
@@ -24,6 +42,7 @@ function ewd_ufaq_faqs_shortcode( $atts ) {
 		'order' 					=> '',
 		'display_all_answers' 		=> '',
 		'group_by_category'			=> '',
+		'empty_message'             => '',
 		'category_orderby'			=> '',
 		'category_order'			=> '',
 		'category_hierarchical'		=> '',
@@ -52,22 +71,27 @@ function ewd_ufaq_faqs_shortcode( $atts ) {
 	$query->parse_request_args();
 	$query->prepare_args();
 
-	// Render faqs
+	return ewd_ufaq_render_faq_list( $args, $query->get_faqs() );
+}
+add_shortcode( 'ultimate-faqs', 'ewd_ufaq_faqs_shortcode' );
+
+/** Render a trusted, already-selected collection through the usual template stack. */
+function ewd_ufaq_render_faq_list( $args, $records ) {
+	global $ewd_ufaq_controller;
+
 	ewd_ufaq_load_view_files();
 
 	$faqs = new ewdufaqViewFAQs( $args );
+	$faqs->set_faqs( $records );
 
-	$faqs->set_faqs( $query->get_faqs() );
-	
+	$previous = $ewd_ufaq_controller->shortcode_printing;
 	$ewd_ufaq_controller->shortcode_printing = true;
-
-	$output = $faqs->render();
-
-	$ewd_ufaq_controller->shortcode_printing = false;
-
-	return $output;
+	try {
+		return $faqs->render();
+	} finally {
+		$ewd_ufaq_controller->shortcode_printing = $previous;
+	}
 }
-add_shortcode( 'ultimate-faqs', 'ewd_ufaq_faqs_shortcode' );
 
 /**
  * Create a shortcode to display the FAQ search, plus any matching FAQs
@@ -87,6 +111,7 @@ function ewd_ufaq_search_faqs_shortcode( $atts ) {
 		'post__in'                 => '',
 		'post__in_string'          => '',
 		'show_on_load' 				=> '',
+		'empty_message'             => '',
 		'no_comments'				=> '',
 		'orderby' 					=> '',
 		'order' 					=> '',
